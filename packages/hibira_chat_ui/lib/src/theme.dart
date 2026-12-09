@@ -1,3 +1,5 @@
+import 'dart:ui' as ui;
+
 import 'package:flutter/widgets.dart';
 
 import 'strings.dart';
@@ -134,7 +136,7 @@ class HibiraChatTheme extends InheritedWidget {
   static ChatUi of(BuildContext context) {
     final t = _of(context);
     final dark =
-        MediaQuery.maybePlatformBrightnessOf(context) == Brightness.dark;
+        MediaQuery.maybePlatformBrightnessOf(context) == ui.Brightness.dark;
     final locale =
         t?.locale ?? Localizations.maybeLocaleOf(context)?.toLanguageTag();
     return ChatUi(
