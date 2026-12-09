@@ -1,0 +1,32 @@
+name: hibira_live_chat
+description: >-
+  Hibira Live Chat full screen inside your Flutter app: the same AI assistant,
+  team inbox, business hours, photos and files as your website's chat widget.
+version: 0.1.0
+homepage: https://hibira.io/guides/live-chat-mobile
+repository: https://github.com/hibira-io/flutter/tree/main/packages/hibira_live_chat
+issue_tracker: https://github.com/hibira-io/flutter/issues
+topics:
+  - live-chat
+  - customer-support
+  - chat
+  - helpdesk
+
+environment:
+  sdk: ^3.8.0
+  flutter: ">=3.32.0"
+
+resolution: workspace
+
+dependencies:
+  flutter:
+    sdk: flutter
+  file_selector: ^1.0.3
+  url_launcher: ^6.3.0
+  webview_flutter: ^4.10.0
+  webview_flutter_android: ^4.3.0
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
