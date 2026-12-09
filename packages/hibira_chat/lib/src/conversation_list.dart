@@ -29,10 +29,17 @@ class ChatConversationListState {
 /// conversation to the top and count as unread, reads clear the count, and
 /// conversations the user joins, leaves or that are deleted come and go.
 class ChatConversationList {
-  ChatConversationList(this.client, {this.pageSize = 30});
+  ChatConversationList(
+    this.client, {
+    this.pageSize = 30,
+    this.previews = false,
+  });
 
   final ChatClient client;
   final int pageSize;
+
+  /// Asks for and keeps each conversation's [Conversation.lastMessage].
+  final bool previews;
 
   ChatConversationListState _state = const ChatConversationListState();
   final _changes = StreamController<ChatConversationListState>.broadcast();
@@ -72,7 +79,10 @@ class ChatConversationList {
   /// Loads the first page again.
   Future<void> refresh() async {
     try {
-      final page = await client.conversations(limit: pageSize);
+      final page = await client.conversations(
+        limit: pageSize,
+        previews: previews,
+      );
       _next = page.next;
       _set(
         _with(
@@ -91,7 +101,11 @@ class ChatConversationList {
     if (_next.isEmpty || _state.loadingMore) return;
     _set(_with(loadingMore: true));
     try {
-      final page = await client.conversations(limit: pageSize, before: _next);
+      final page = await client.conversations(
+        limit: pageSize,
+        before: _next,
+        previews: previews,
+      );
       _next = page.next;
       final have = {for (final c in _state.conversations) c.id};
       _set(
@@ -128,6 +142,9 @@ class ChatConversationList {
           lastSeq: message.seq > c.lastSeq ? message.seq : c.lastSeq,
           updatedAt: message.createdAt,
           unread: unread,
+          lastMessage: previews && message.seq >= (c.lastMessage?.seq ?? 0)
+              ? message
+              : null,
         );
         _set(
           _with(
@@ -153,6 +170,7 @@ class ChatConversationList {
         final i = list.indexWhere((c) => c.id == conversation.id);
         final updated = conversation.copyWith(
           unread: i < 0 ? 0 : (list[i].unread ?? 0),
+          lastMessage: i < 0 ? null : list[i].lastMessage,
         );
         _set(
           _with(
@@ -170,7 +188,23 @@ class ChatConversationList {
             ],
           ),
         );
-      case ChatMessageUpdated() || ChatTyping():
+      case ChatMessageUpdated(:final message):
+        if (!previews ||
+            !list.any(
+              (c) =>
+                  c.id == e.conversationId && c.lastMessage?.seq == message.seq,
+            )) {
+          return;
+        }
+        _set(
+          _with(
+            conversations: [
+              for (final c in list)
+                c.id == e.conversationId ? c.copyWith(lastMessage: message) : c,
+            ],
+          ),
+        );
+      case ChatTyping():
         break;
     }
   }

@@ -58,7 +58,7 @@ class ChatClient {
   }
 
   static const defaultHost = 'api.hibira.io';
-  static const version = '0.1.0';
+  static const version = '0.2.0';
 
   /// Your Hibira app ID.
   final String appId;
@@ -216,12 +216,20 @@ class ChatClient {
   List<String> _conv(String id) => ['conversations', id];
 
   /// The user's conversations, latest activity first, each with its unread
-  /// count.
-  Future<ConversationPage> conversations({int? limit, String? before}) async {
+  /// count; with [previews], each also has [Conversation.lastMessage].
+  Future<ConversationPage> conversations({
+    int? limit,
+    String? before,
+    bool previews = false,
+  }) async {
     final d = await _call(
       'GET',
       ['conversations'],
-      query: {'limit': limit, 'before': before},
+      query: {
+        'limit': limit,
+        'before': before,
+        if (previews) 'include': 'last_message',
+      },
     );
     return ConversationPage([
       for (final c in (d['conversations'] as List? ?? const []))
@@ -426,8 +434,10 @@ class ChatClient {
       ChatConversation(this, id, pageSize: pageSize);
 
   /// A live view of the user's conversations with unread counts.
-  ChatConversationList conversationList({int pageSize = 30}) =>
-      ChatConversationList(this, pageSize: pageSize);
+  ChatConversationList conversationList({
+    int pageSize = 30,
+    bool previews = false,
+  }) => ChatConversationList(this, pageSize: pageSize, previews: previews);
 
   /// Stops listening to [realtime] and closes the HTTP client it created.
   void dispose() {

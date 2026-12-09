@@ -11,3 +11,5 @@ analyzer:
     # Flutter 3.47 deprecated in favour of material_ui. FlutterFlow writes
     # that block itself and it must not be edited.
     deprecated_member_use: ignore
+  exclude:
+    - build/**

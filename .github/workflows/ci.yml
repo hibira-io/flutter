@@ -30,6 +30,8 @@ jobs:
         working-directory: packages/hibira_inbox
       - run: dart test
         working-directory: packages/hibira_chat
+      - run: flutter test
+        working-directory: packages/hibira_chat_ui
       - run: dart pub publish --dry-run
         working-directory: packages/hibira
       - run: dart pub publish --dry-run
@@ -62,6 +64,8 @@ jobs:
         working-directory: packages/hibira_push
       - run: flutter test
         working-directory: packages/hibira_inbox
+      - run: flutter test
+        working-directory: packages/hibira_chat_ui
 
   android:
     runs-on: ubuntu-latest
