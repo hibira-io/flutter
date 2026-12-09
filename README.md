@@ -12,6 +12,7 @@ WebSocket and push service that speaks the Pusher protocols.
 | [`hibira_inbox`](packages/hibira_inbox) | Notification inbox: a bell with an unread badge and a feed with read/unread and archive, kept live. | Android, iOS, web, desktop |
 | [`hibira_chat`](packages/hibira_chat) | Chat API client: conversations, message history with paging, live messages, typing, read receipts and translations. Pure Dart. | Android, iOS, web, desktop, Dart VM |
 | [`hibira_chat_ui`](packages/hibira_chat_ui) | Ready-made chat screens (conversation list, conversation view, composer) on `hibira_chat`: themable, 7 languages, no plugins. | Android, iOS, web, desktop |
+| [`hibira_calls`](packages/hibira_calls) | Voice and video calls in Chat API conversations with `flutter_webrtc`: start, ring, answer, mute, camera, leave. | Android, iOS, web, desktop |
 
 ```dart
 import 'package:hibira/hibira.dart';
@@ -72,6 +73,7 @@ flutter pub get
 (cd packages/hibira_inbox && flutter test)
 (cd packages/hibira_chat && dart test)
 (cd packages/hibira_chat_ui && flutter test)
+(cd packages/hibira_calls && flutter test)
 ```
 
 ## Releasing
@@ -87,6 +89,7 @@ git tag hibira_push-v0.1.1 && git push origin hibira_push-v0.1.1  # packages/hib
 git tag hibira_inbox-v0.1.0 && git push origin hibira_inbox-v0.1.0  # packages/hibira_inbox
 git tag hibira_chat-v0.2.0 && git push origin hibira_chat-v0.2.0    # packages/hibira_chat
 git tag hibira_chat_ui-v0.1.0 && git push origin hibira_chat_ui-v0.1.0  # packages/hibira_chat_ui
+git tag hibira_calls-v0.1.0 && git push origin hibira_calls-v0.1.0  # packages/hibira_calls
 ```
 
 A new package's first version has to be published by hand (`flutter pub

@@ -32,6 +32,8 @@ jobs:
         working-directory: packages/hibira_chat
       - run: flutter test
         working-directory: packages/hibira_chat_ui
+      - run: flutter test
+        working-directory: packages/hibira_calls
       - run: dart pub publish --dry-run
         working-directory: packages/hibira
       - run: dart pub publish --dry-run

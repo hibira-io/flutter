@@ -4,6 +4,11 @@
   return and keep live each conversation's `lastMessage` (the server's
   `include=last_message`), for list preview lines. Used by
   [`hibira_chat_ui`](https://pub.dev/packages/hibira_chat_ui).
+- Calls: the call routes on `ChatClient` (`startCall`, `activeCall`,
+  `joinCall`, `declineCall`, `leaveCall`, `callTracks`, `closeCallTracks`,
+  `renegotiate`, `callState`, `callHeartbeat`), `chat.call` events in
+  `callEvents`, and `incomingCalls()` for the ringing screen. Used by
+  [`hibira_calls`](https://pub.dev/packages/hibira_calls).
 
 ## 0.1.0
 
