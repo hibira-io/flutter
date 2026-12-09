@@ -277,4 +277,43 @@ void main() {
     expect(l.state.conversations.map((c) => c.id), ['b']);
     l.dispose();
   });
+
+  test('list previews stay live', () async {
+    late Uri seen;
+    final client = ChatClient(
+      appId: 'a',
+      token: () async => jwt('ann'),
+      host: 'https://chat.test',
+      httpClient: MockClient((req) async {
+        seen = req.url;
+        return http.Response(
+          '{"conversations":[{"id":"b","last_seq":9,"unread":1,"last_message":${msg(9)}}],"next":""}',
+          200,
+        );
+      }),
+    );
+    await client.currentUser();
+    final l = client.conversationList(previews: true);
+    await l.refresh();
+    l.start();
+    expect(seen.queryParameters['include'], 'last_message');
+    expect(l.state.conversations.single.lastMessage?.text, 'm9');
+    client.handleEvent(
+      'chat.message',
+      '{"conversation_id":"b","message":${msg(10, text: 'new')}}',
+    );
+    expect(l.state.conversations.single.lastMessage?.seq, 10);
+    client.handleEvent(
+      'chat.message_updated',
+      '{"conversation_id":"b","message":${msg(10, text: 'fixed')}}',
+    );
+    expect(l.state.conversations.single.lastMessage?.text, 'fixed');
+    client.handleEvent(
+      'chat.conversation',
+      '{"conversation":{"id":"b","name":"Renamed","members":[],"last_seq":10}}',
+    );
+    expect(l.state.conversations.single.name, 'Renamed');
+    expect(l.state.conversations.single.lastMessage?.seq, 10);
+    l.dispose();
+  });
 }

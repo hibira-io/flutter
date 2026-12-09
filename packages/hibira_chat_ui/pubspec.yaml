@@ -1,0 +1,32 @@
+name: hibira_chat_ui
+description: >-
+  Ready-made Flutter chat screens for the Hibira Chat API: a conversation
+  list with previews and unread badges, and a conversation view with
+  bubbles, typing, read receipts, reactions, attachments and translations.
+version: 0.1.0
+homepage: https://hibira.io/chat-api
+repository: https://github.com/hibira-io/flutter/tree/main/packages/hibira_chat_ui
+issue_tracker: https://github.com/hibira-io/flutter/issues
+topics:
+  - chat
+  - ui-kit
+  - messaging
+  - realtime
+
+environment:
+  sdk: ^3.8.0
+  flutter: ">=3.32.0"
+
+resolution: workspace
+
+dependencies:
+  flutter:
+    sdk: flutter
+  hibira: ^0.1.1
+  hibira_chat: ^0.2.0
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+  http: ^1.2.0

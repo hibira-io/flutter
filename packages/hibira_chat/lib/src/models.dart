@@ -34,6 +34,7 @@ class Conversation {
     this.createdAt,
     this.updatedAt,
     this.unread,
+    this.lastMessage,
     this.raw = const {},
   });
 
@@ -46,6 +47,9 @@ class Conversation {
     createdAt: _str(j['created_at']),
     updatedAt: _str(j['updated_at']),
     unread: j['unread'] == null ? null : _int(j['unread']),
+    lastMessage: j['last_message'] is Map
+        ? Message.fromJson(_map(j['last_message']))
+        : null,
     raw: j,
   );
 
@@ -61,6 +65,9 @@ class Conversation {
   /// system messages.
   final int? unread;
 
+  /// In lists asked with previews: the newest message the user may see.
+  final Message? lastMessage;
+
   /// The whole object as the API sent it.
   final Map<String, Object?> raw;
 
@@ -72,18 +79,23 @@ class Conversation {
     return 0;
   }
 
-  Conversation copyWith({int? lastSeq, String? updatedAt, int? unread}) =>
-      Conversation(
-        id: id,
-        name: name,
-        metadata: metadata,
-        members: members,
-        lastSeq: lastSeq ?? this.lastSeq,
-        createdAt: createdAt,
-        updatedAt: updatedAt ?? this.updatedAt,
-        unread: unread ?? this.unread,
-        raw: raw,
-      );
+  Conversation copyWith({
+    int? lastSeq,
+    String? updatedAt,
+    int? unread,
+    Message? lastMessage,
+  }) => Conversation(
+    id: id,
+    name: name,
+    metadata: metadata,
+    members: members,
+    lastSeq: lastSeq ?? this.lastSeq,
+    createdAt: createdAt,
+    updatedAt: updatedAt ?? this.updatedAt,
+    unread: unread ?? this.unread,
+    lastMessage: lastMessage ?? this.lastMessage,
+    raw: raw,
+  );
 }
 
 /// A file attached to a message. [url] downloads it for an hour.
