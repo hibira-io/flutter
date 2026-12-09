@@ -124,6 +124,44 @@ Beams-compatible server SDK and your Hibira secret key. Use
 some other way. Call `setUserId` at every start while the user is signed in,
 and `clearAllState()` on sign-out.
 
+### Tags and segments
+
+Tags put devices into segments made in the portal (Push → Segments):
+
+```dart
+await push.setTags({'plan': 'pro', 'city': 'taipei', 'trial': null}); // null deletes
+```
+
+The SDKs also record sessions (last active, language, app version), so
+segments such as "inactive for 7 days" work without extra code.
+
+### In-app messages
+
+In-app messages are the pop-ups and banners you make in the portal (Push →
+In-app messages) or through the API. The native SDKs show them over your
+Flutter UI as a modal, full screen, or a banner at the top or bottom.
+
+```dart
+await push.start('YOUR_INSTANCE_ID');
+await push.inApp.start();          // shows "When the app opens" messages
+push.inApp.trigger('checkout');    // shows "When an event happens" messages
+push.inApp.onAction.listen((a) => print('${a.messageId} ${a.buttonId}'));
+```
+
+- Each trigger shows one message: the highest priority one whose schedule and
+  frequency allow it. The SDK remembers what this device has seen;
+  `resetFrequency()` forgets it.
+- A new session starts each time the app comes back after 30 minutes or more
+  away.
+- Buttons open `https://` links and deep links, set a tag, or close the
+  message. Pass `handleLinks: true` to `inApp.start()` to open links yourself
+  from `onAction` (for example with go_router).
+- Impressions, clicks and dismissals show on the message's report in the
+  portal. `locale` picks the translation; the default is the device's
+  language.
+
+中文摘要：`setTags()` 為裝置設定標籤，用於入口網站的分眾；SDK 也會自動回報工作階段（最後活躍時間、語言、App 版本）。`push.inApp` 顯示入口網站或 API 建立的 App 內訊息，由原生 SDK 疊在 Flutter 畫面上（對話框、全螢幕、上方或下方橫幅）。`inApp.start()` 顯示「開啟 App 時」的訊息，`inApp.trigger('事件')` 顯示「發生事件時」的訊息；每次只顯示一則優先順序最高且符合排程與頻率的訊息。按鈕可開連結、深層連結、設定標籤或關閉，`handleLinks: true` 時改由你在 `onAction` 自行處理連結。
+
 ### Host
 
 The SDKs use `https://api.hibira.io`. For a self-hosted server or another

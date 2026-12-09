@@ -6,6 +6,8 @@
 /// await HibiraPush.instance.requestPermission();
 /// await HibiraPush.instance.addDeviceInterest('hello');
 /// HibiraPush.instance.onMessage.listen((m) => print(m.title));
+/// await HibiraPush.instance.setTags({'plan': 'pro'});
+/// await HibiraPush.instance.inApp.start();
 /// ```
 library;
 
@@ -111,6 +113,76 @@ class HibiraPushException implements Exception {
       'HibiraPushException: $message${code == null ? '' : ' ($code)'}';
 }
 
+/// A button pressed on an in-app message.
+@immutable
+class HibiraInAppAction {
+  const HibiraInAppAction({
+    required this.messageId,
+    required this.buttonId,
+    required this.action,
+    this.url,
+    this.tagKey,
+    this.tagValue,
+  });
+
+  factory HibiraInAppAction._fromMap(Map<Object?, Object?> map) =>
+      HibiraInAppAction(
+        messageId: '${map['messageId']}',
+        buttonId: '${map['buttonId']}',
+        action: '${map['action']}',
+        url: map['url'] as String?,
+        tagKey: map['tagKey'] as String?,
+        tagValue: map['tagValue'] as String?,
+      );
+
+  final String messageId;
+  final String buttonId;
+
+  /// `url`, `deeplink`, `dismiss` or `tag`.
+  final String action;
+  final String? url;
+  final String? tagKey;
+  final String? tagValue;
+
+  @override
+  String toString() => 'HibiraInAppAction($messageId, $buttonId, $action)';
+}
+
+/// In-app messages made in the Hibira portal (Push → In-app messages) or the
+/// API, shown by the native SDKs over your Flutter UI. Use
+/// [HibiraPush.inApp].
+class HibiraInApp {
+  HibiraInApp._(this._push);
+
+  final HibiraPush _push;
+  final _shown = StreamController<String>.broadcast();
+  final _actions = StreamController<HibiraInAppAction>.broadcast();
+
+  /// The ID of each message as it is shown.
+  Stream<String> get onShow => _shown.stream;
+
+  /// Buttons the user pressed. Links are opened by the SDK unless [start]
+  /// was called with `handleLinks: true`; then open them yourself here.
+  Stream<HibiraInAppAction> get onAction => _actions.stream;
+
+  /// Loads the messages for this device and shows the one set to "When the
+  /// app opens". Call it after [HibiraPush.start]. A new session starts each
+  /// time the app comes back after 30 minutes or more away. [locale] picks
+  /// the translation (default: the device's language).
+  Future<void> start({String? locale, bool handleLinks = false}) => _push
+      ._invoke('inAppStart', {'locale': ?locale, 'handleLinks': handleLinks});
+
+  /// Shows the message set to "When an event happens" with this [event].
+  Future<void> trigger(String event) =>
+      _push._invoke('inAppTrigger', {'event': event});
+
+  /// Closes the message on screen and stops showing messages.
+  Future<void> stop() => _push._invoke('inAppStop');
+
+  /// Forgets which messages this device has seen.
+  Future<void> resetFrequency() => _push._invoke('inAppResetFrequency');
+}
+
 /// The Hibira Push client. Use [HibiraPush.instance].
 class HibiraPush {
   @visibleForTesting
@@ -127,6 +199,9 @@ class HibiraPush {
   final _opened = StreamController<HibiraPushMessage>.broadcast();
   final _interests = StreamController<Set<String>>.broadcast();
   HibiraPushTokenProvider? _tokenProvider;
+
+  /// In-app messages: pop-ups and banners from the Hibira portal.
+  late final HibiraInApp inApp = HibiraInApp._(this);
 
   /// Notifications that arrive while the app is in the foreground. They are
   /// not shown by the system; show them in your UI if you want to.
@@ -167,6 +242,11 @@ class HibiraPush {
     final list = await _invoke<List<Object?>>('getDeviceInterests');
     return {...?list?.cast<String>()};
   }
+
+  /// Sets tags on this device, for segments in the Hibira portal. A `null`
+  /// value deletes the tag.
+  Future<void> setTags(Map<String, String?> tags) =>
+      _invoke('setTags', {'tags': tags});
 
   /// Links this device to [userId] so your server can publish to the user
   /// on all their devices. Call it at every app start while the user is
@@ -215,6 +295,12 @@ class HibiraPush {
         _opened.add(HibiraPushMessage._fromMap(args as Map<Object?, Object?>));
       case 'onInterestsChanged':
         _interests.add({...(args as List<Object?>).cast<String>()});
+      case 'onInAppShow':
+        inApp._shown.add('${(args as Map<Object?, Object?>)['id']}');
+      case 'onInAppAction':
+        inApp._actions.add(
+          HibiraInAppAction._fromMap(args as Map<Object?, Object?>),
+        );
       case 'fetchToken':
         final provider = _tokenProvider;
         if (provider == null) {
