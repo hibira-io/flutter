@@ -1,5 +1,8 @@
 import 'package:file_selector/file_selector.dart';
 import 'package:flutter/foundation.dart';
+// Material still ships with every Flutter SDK this package supports (3.32+);
+// package:material_ui is only its new home from 3.47 on.
+// ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:webview_flutter/webview_flutter.dart';

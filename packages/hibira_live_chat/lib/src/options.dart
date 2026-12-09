@@ -36,7 +36,7 @@ class LiveChatOptions {
   final String? email;
 
   /// The screen that opened the chat ("orders/42"); the team sees
-  /// app://<app ID>/<screen>.
+  /// `app://<app ID>/<screen>`.
   final String? screen;
 
   /// "sales" marks a new conversation as a sales inquiry.
@@ -51,7 +51,7 @@ class LiveChatOptions {
   /// Live Chat's address; change it only for a self-hosted Hibira.
   final String baseUrl;
 
-  /// The page the web view loads: /w/app/<workspace>?app=<id>, with the
+  /// The page the web view loads: `/w/app/<workspace>?app=<id>`, with the
   /// visitor's details after "#", which never reach a server log.
   Uri url({String? deviceLanguage}) {
     final base = baseUrl.endsWith('/')
