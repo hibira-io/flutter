@@ -5,6 +5,7 @@ import 'dart:typed_data';
 import 'package:hibira/hibira.dart';
 import 'package:http/http.dart' as http;
 
+import 'calls.dart';
 import 'conversation.dart';
 import 'conversation_list.dart';
 import 'events.dart';
@@ -46,7 +47,7 @@ class ChatClient {
        _base = _baseUri(host, appId) {
     final rt = realtime;
     if (rt != null) {
-      for (final name in ChatEvent.names) {
+      for (final name in [...ChatEvent.names, 'chat.call']) {
         _subs.add(rt.user.on(name).listen((e) => handleEvent(e.name, e.data)));
       }
       _subs.add(
@@ -73,6 +74,7 @@ class ChatClient {
   final _subs = <StreamSubscription<Object?>>[];
   final _events = StreamController<ChatEvent>.broadcast(sync: true);
   final _live = StreamController<void>.broadcast(sync: true);
+  final _callEvents = StreamController<CallEvent>.broadcast(sync: true);
   String? _cachedToken;
   Future<String>? _pendingToken;
 
@@ -101,6 +103,10 @@ class ChatClient {
   /// can read what they missed.
   Stream<void> get live => _live.stream;
 
+  /// `chat.call` events: calls starting, people joining and leaving, calls
+  /// ending.
+  Stream<CallEvent> get callEvents => _callEvents.stream;
+
   /// The token's user (its `sub`), once a token has been fetched; '' before.
   String get userId {
     final t = _cachedToken;
@@ -121,6 +127,12 @@ class ChatClient {
       } on FormatException {
         return false;
       }
+    }
+    if (name == 'chat.call') {
+      final c = CallEvent.parse(d);
+      if (c == null || _callEvents.isClosed) return false;
+      _callEvents.add(c);
+      return true;
     }
     final e = ChatEvent.parse(name, d);
     if (e == null || _events.isClosed) return false;
@@ -428,6 +440,137 @@ class ChatClient {
     return attachment;
   }
 
+  // ---- calls ---------------------------------------------------------------
+
+  List<String> _callPath(String id, [String? callId]) => [
+    ..._conv(id),
+    'calls',
+    ?callId,
+  ];
+
+  static Call? _callOrNull(Object? v) {
+    final m = _obj(v);
+    return m.isEmpty ? null : Call.fromJson(m);
+  }
+
+  /// Starts a call in a conversation (it rings the other members), or
+  /// returns the one in progress: `(call, created)`. Join it with
+  /// [joinCall], or with `CallSession` from `hibira_calls`.
+  Future<(Call, bool)> startCall(
+    String id, {
+    bool video = false,
+    Map<String, Object?>? metadata,
+  }) async {
+    final d = await _call(
+      'POST',
+      _callPath(id),
+      body: {'video': video, 'metadata': ?metadata},
+    );
+    return (Call.fromJson(_obj(d['call'])), d['created'] == true);
+  }
+
+  /// The conversation's call in progress, or null.
+  Future<Call?> activeCall(String id) async =>
+      _callOrNull((await _call('GET', _callPath(id)))['call']);
+
+  /// Joins a call: the ICE servers for the peer connection and how often to
+  /// send heartbeats.
+  Future<CallJoin> joinCall(String id, String callId) async {
+    final d = await _call('POST', [..._callPath(id, callId), 'join'], body: {});
+    final hb = d['heartbeat_seconds'];
+    return CallJoin(
+      call: Call.fromJson(_obj(d['call'])),
+      iceServers: [
+        for (final s
+            in (d['ice_servers'] is List ? d['ice_servers'] as List : const []))
+          IceServer.fromJson(_obj(s)),
+      ],
+      heartbeatSeconds: hb is num ? hb.toInt() : 20,
+      video: d['video'] != false,
+    );
+  }
+
+  /// Declines a ringing call.
+  Future<void> declineCall(String id, String callId) async {
+    await _call('POST', [..._callPath(id, callId), 'decline'], body: {});
+  }
+
+  /// Leaves a call; it ends when fewer than two are left.
+  Future<void> leaveCall(String id, String callId) async {
+    await _call('POST', [..._callPath(id, callId), 'leave'], body: {});
+  }
+
+  /// Publishes local tracks (with an [offer]) or subscribes to other
+  /// participants' tracks.
+  Future<CallTracksAnswer> callTracks(
+    String id,
+    String callId,
+    List<CallTrackRequest> tracks, {
+    SessionDescription? offer,
+  }) async => CallTracksAnswer.fromJson(
+    await _call(
+      'POST',
+      [..._callPath(id, callId), 'tracks'],
+      body: {
+        'tracks': [for (final t in tracks) t.toJson()],
+        'session_description': ?offer?.toJson(),
+      },
+    ),
+  );
+
+  /// Stops tracks by transceiver mid.
+  Future<void> closeCallTracks(
+    String id,
+    String callId,
+    List<String> mids, {
+    bool force = true,
+  }) async {
+    await _call(
+      'POST',
+      [..._callPath(id, callId), 'tracks', 'close'],
+      body: {'mids': mids, 'force': force},
+    );
+  }
+
+  /// Sends the answer to an offer the media servers made.
+  Future<void> renegotiate(
+    String id,
+    String callId,
+    SessionDescription answer,
+  ) async {
+    await _call(
+      'PUT',
+      [..._callPath(id, callId), 'renegotiate'],
+      body: {'session_description': answer.toJson()},
+    );
+  }
+
+  /// Shows the user as muted or with the camera off to the others.
+  Future<Call?> callState(
+    String id,
+    String callId, {
+    bool? audioMuted,
+    bool? videoMuted,
+  }) async => _callOrNull(
+    (await _call(
+      'PUT',
+      [..._callPath(id, callId), 'state'],
+      body: {'audio_muted': ?audioMuted, 'video_muted': ?videoMuted},
+    ))['call'],
+  );
+
+  /// Keeps the user in the call; send it every
+  /// [CallJoin.heartbeatSeconds].
+  Future<Call?> callHeartbeat(String id, String callId) async => _callOrNull(
+    (await _call('POST', [
+      ..._callPath(id, callId),
+      'heartbeat',
+    ], body: {}))['call'],
+  );
+
+  /// The call ringing for the user right now, from `chat.call` events.
+  IncomingCalls incomingCalls() => IncomingCalls(this);
+
   /// A live view of one conversation. Call [ChatConversation.start], and
   /// [ChatConversation.dispose] when done.
   ChatConversation conversationView(String id, {int pageSize = 50}) =>
@@ -446,6 +589,7 @@ class ChatClient {
     }
     _events.close();
     _live.close();
+    _callEvents.close();
     if (_ownsHttp) _http.close();
   }
 }

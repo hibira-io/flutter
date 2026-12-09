@@ -4,6 +4,19 @@
 /// the user's conversations live.
 library;
 
+export 'src/calls.dart'
+    show
+        Call,
+        CallEvent,
+        CallJoin,
+        CallParticipant,
+        CallTrack,
+        CallTrackAnswer,
+        CallTrackRequest,
+        CallTracksAnswer,
+        IceServer,
+        IncomingCalls,
+        SessionDescription;
 export 'src/client.dart' show ChatClient, ChatException, ChatTokenProvider;
 export 'src/conversation.dart' show ChatConversation, ChatConversationState;
 export 'src/conversation_list.dart'

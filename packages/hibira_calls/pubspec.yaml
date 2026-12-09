@@ -1,0 +1,31 @@
+name: hibira_calls
+description: >-
+  Voice and video calls in Hibira Chat API conversations for Flutter, with
+  flutter_webrtc: start, ring, answer, mute, camera and leave, with the
+  media servers run by Hibira.
+version: 0.1.0
+homepage: https://hibira.io/chat-api
+repository: https://github.com/hibira-io/flutter/tree/main/packages/hibira_calls
+issue_tracker: https://github.com/hibira-io/flutter/issues
+topics:
+  - webrtc
+  - video-call
+  - voice-call
+  - chat
+
+environment:
+  sdk: ^3.8.0
+  flutter: ">=3.32.0"
+
+resolution: workspace
+
+dependencies:
+  flutter:
+    sdk: flutter
+  flutter_webrtc: ^1.2.0
+  hibira_chat: ^0.2.0
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0

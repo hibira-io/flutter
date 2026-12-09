@@ -10,5 +10,6 @@ workspace:
   - packages/hibira_inbox
   - packages/hibira_chat
   - packages/hibira_chat_ui
+  - packages/hibira_calls
   - example
   - flutterflow
