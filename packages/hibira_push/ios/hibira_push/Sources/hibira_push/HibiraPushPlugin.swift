@@ -104,6 +104,9 @@ public class HibiraPushPlugin: NSObject, FlutterPlugin, InterestsChangedDelegate
                         }
                     }
                 }
+            case "track":
+                push.track(args["name"] as? String ?? "")
+                result(nil)
             case "inAppStart":
                 HibiraInApp.locale = args["locale"] as? String
                 let dartHandlesLinks = args["handleLinks"] as? Bool ?? false

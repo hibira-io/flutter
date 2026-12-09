@@ -248,6 +248,18 @@ class HibiraPush {
   Future<void> setTags(Map<String, String?> tags) =>
       _invoke('setTags', {'tags': tags});
 
+  /// Reports an event, such as `'purchase'`, that can start a journey set
+  /// to "When an event happens" in the Hibira portal. Names are 1 to 64
+  /// letters, digits, `_ . : -`. Does nothing until the device is
+  /// registered.
+  Future<void> track(String name) {
+    if (!RegExp(r'^[A-Za-z0-9_.:\-]{1,64}$').hasMatch(name)) {
+      throw ArgumentError.value(
+          name, 'name', 'is 1 to 64 letters, digits, _ . : or -');
+    }
+    return _invoke('track', {'name': name});
+  }
+
   /// Links this device to [userId] so your server can publish to the user
   /// on all their devices. Call it at every app start while the user is
   /// signed in; the SDK may ask [tokenProvider] for a token again later.

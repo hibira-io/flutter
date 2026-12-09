@@ -140,6 +140,13 @@ void main() {
     );
   });
 
+  test('track reports a journey event', () async {
+    await push.track('purchase');
+    expect(calls.single.method, 'track');
+    expect(calls.single.arguments, {'name': 'purchase'});
+    expect(() => push.track('no spaces'), throwsArgumentError);
+  });
+
   test('sets tags and drives in-app messages', () async {
     await push.setTags({'plan': 'pro', 'trial': null});
     await push.inApp.start(locale: 'zh-TW', handleLinks: true);

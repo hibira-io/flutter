@@ -99,6 +99,10 @@ class HibiraPushPlugin :
                 }
                 "getDeviceInterests" -> result.success(PushNotifications.getDeviceInterests().toList())
                 "setTags" -> setTags(call.argument<Map<String, String?>>("tags")!!, result)
+                "track" -> {
+                    PushNotifications.track(call.argument<String>("name")!!)
+                    result.success(null)
+                }
                 "inAppStart" -> {
                     HibiraInApp.locale = call.argument<String>("locale")
                     dartHandlesLinks = call.argument<Boolean>("handleLinks") == true

@@ -132,6 +132,13 @@ Tags put devices into segments made in the portal (Push → Segments):
 await push.setTags({'plan': 'pro', 'city': 'taipei', 'trial': null}); // null deletes
 ```
 
+A journey in the portal set to "When an event happens" starts when the app
+reports that event:
+
+```dart
+await push.track('purchase'); // 1 to 64 letters, digits, _ . : -
+```
+
 The SDKs also record sessions (last active, language, app version), so
 segments such as "inactive for 7 days" work without extra code.
 
@@ -160,7 +167,7 @@ push.inApp.onAction.listen((a) => print('${a.messageId} ${a.buttonId}'));
   portal. `locale` picks the translation; the default is the device's
   language.
 
-中文摘要：`setTags()` 為裝置設定標籤，用於入口網站的分眾；SDK 也會自動回報工作階段（最後活躍時間、語言、App 版本）。`push.inApp` 顯示入口網站或 API 建立的 App 內訊息，由原生 SDK 疊在 Flutter 畫面上（對話框、全螢幕、上方或下方橫幅）。`inApp.start()` 顯示「開啟 App 時」的訊息，`inApp.trigger('事件')` 顯示「發生事件時」的訊息；每次只顯示一則優先順序最高且符合排程與頻率的訊息。按鈕可開連結、深層連結、設定標籤或關閉，`handleLinks: true` 時改由你在 `onAction` 自行處理連結。
+中文摘要：`setTags()` 為裝置設定標籤，用於入口網站的分眾；`track('purchase')` 回報事件，讓裝置進入設成「發生某個事件時」的旅程；SDK 也會自動回報工作階段（最後活躍時間、語言、App 版本）。`push.inApp` 顯示入口網站或 API 建立的 App 內訊息，由原生 SDK 疊在 Flutter 畫面上（對話框、全螢幕、上方或下方橫幅）。`inApp.start()` 顯示「開啟 App 時」的訊息，`inApp.trigger('事件')` 顯示「發生事件時」的訊息；每次只顯示一則優先順序最高且符合排程與頻率的訊息。按鈕可開連結、深層連結、設定標籤或關閉，`handleLinks: true` 時改由你在 `onAction` 自行處理連結。
 
 ### Host
 

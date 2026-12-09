@@ -1,6 +1,7 @@
 ## Unreleased
 
 - `setTags()` sets tags on the device for segments.
+- `track(name)` reports an event that can start a journey.
 - `inApp`: in-app messages from Hibira Push, shown by the native SDKs over
   the Flutter UI. `start()`, `trigger(event)`, `stop()`, `resetFrequency()`,
   and `onShow` / `onAction` streams. `handleLinks: true` lets Dart open links.
