@@ -255,7 +255,10 @@ class HibiraPush {
   Future<void> track(String name) {
     if (!RegExp(r'^[A-Za-z0-9_.:\-]{1,64}$').hasMatch(name)) {
       throw ArgumentError.value(
-          name, 'name', 'is 1 to 64 letters, digits, _ . : or -');
+        name,
+        'name',
+        'is 1 to 64 letters, digits, _ . : or -',
+      );
     }
     return _invoke('track', {'name': name});
   }
