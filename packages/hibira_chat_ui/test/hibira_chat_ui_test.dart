@@ -227,8 +227,29 @@ void main() {
             200,
           );
         }
+        if (req.method == 'GET' && p == '/conversations/c/pins') {
+          return http.Response(json({'messages': []}), 200);
+        }
+        if (req.method == 'POST' && p.endsWith('/pin')) {
+          final n = int.parse(p.split('/')[4]);
+          final i = messages.indexWhere((m) => m['seq'] == n);
+          messages[i] = {
+            ...messages[i],
+            'pinned_at': at(30),
+            'pinned_by': 'ann',
+          };
+          return http.Response(json({'message': messages[i]}), 200);
+        }
         if (req.method == 'POST' && p == '/conversations/c/messages') {
           final m = msgJson(++seq, 'ann', '${body['text'] ?? ''}');
+          if (body['reply_to'] case final int r) {
+            final q = messages.firstWhere((m) => m['seq'] == r);
+            m['reply_to'] = {
+              'seq': r,
+              'sender': q['sender'],
+              'text': q['text'],
+            };
+          }
           messages.add(m);
           return http.Response(json({'message': m}), 201);
         }
@@ -322,5 +343,61 @@ void main() {
     );
     expect(find.text('已收到檢舉，謝謝你告訴我們。'), findsOneWidget);
     await t.pump(const Duration(seconds: 4));
+  });
+
+  testWidgets('ConversationView: reply with a quote, pin to the bar', (
+    t,
+  ) async {
+    final calls = <http.Request>[];
+    final client = fakeClient(calls);
+    await client.currentUser();
+    await t.pumpWidget(
+      MaterialApp(
+        home: HibiraChatTheme(
+          displayName: (id) => {'bob': 'Bob Chen'}[id] ?? id,
+          child: Scaffold(
+            body: ConversationView(client: client, conversationId: 'c'),
+          ),
+        ),
+      ),
+    );
+    await t.pumpAndSettle();
+    expect(find.byKey(const ValueKey('chat-pinned')), findsNothing);
+
+    await t.longPress(find.byKey(const ValueKey('message-1')));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Reply'));
+    await t.pumpAndSettle();
+    expect(find.text('Replying to Bob Chen'), findsOneWidget);
+    await t.enterText(find.byKey(const ValueKey('chat-input')), 'Sure!');
+    await t.pump();
+    await t.tap(find.byKey(const ValueKey('chat-send')));
+    await t.pumpAndSettle();
+    final sent = calls.lastWhere(
+      (c) =>
+          c.method == 'POST' &&
+          c.url.path.endsWith('/conversations/c/messages'),
+    );
+    expect(jsonDecode(sent.body), {'text': 'Sure!', 'reply_to': 1});
+    expect(find.byKey(const ValueKey('chat-replying')), findsNothing);
+    expect(find.byKey(const ValueKey('quote-1')), findsOneWidget);
+
+    await t.longPress(find.byKey(const ValueKey('message-1')));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Pin'));
+    await t.pumpAndSettle();
+    expect(calls.any((c) => c.url.path.endsWith('/messages/1/pin')), isTrue);
+    expect(find.byKey(const ValueKey('chat-pinned')), findsOneWidget);
+    expect(find.text('Pinned'), findsOneWidget);
+  });
+
+  test('mergePins follows loaded messages', () {
+    Message pinnedMsg(int seq, String at) =>
+        Message.fromJson({...msgJson(seq, 'ann', 'm$seq'), 'pinned_at': at});
+    final a = pinnedMsg(1, 't1');
+    final old = pinnedMsg(9, 't0');
+    final b = pinnedMsg(2, 't2');
+    final aUnpinned = msg(1, 'ann', 'm1');
+    expect(mergePins([a, old], [aUnpinned, b]).map((m) => m.seq), [2, 9]);
   });
 }

@@ -147,6 +147,12 @@ class Message {
     this.visibleTo = const [],
     this.language,
     this.translations = const {},
+    this.replyTo,
+    this.mentions = const [],
+    this.pinnedAt,
+    this.pinnedBy,
+    this.forwarded,
+    this.links = const [],
     this.raw = const {},
   });
 
@@ -173,6 +179,17 @@ class Message {
     translations: {
       for (final e in _map(j['translations']).entries) e.key: '${e.value}',
     },
+    replyTo: j['reply_to'] is Map ? Quote.fromJson(_map(j['reply_to'])) : null,
+    mentions: [for (final u in _list(j['mentions'])) '$u'],
+    pinnedAt: _str(j['pinned_at']),
+    pinnedBy: _str(j['pinned_by']),
+    forwarded: j['forwarded'] is Map
+        ? Forwarded(
+            _str(_map(j['forwarded'])['sender']),
+            _str(_map(j['forwarded'])['name']),
+          )
+        : null,
+    links: [for (final l in _list(j['links'])) LinkPreview.fromJson(_map(l))],
     raw: j,
   );
 
@@ -204,6 +221,22 @@ class Message {
 
   /// [text] translated, by BCP 47 language tag.
   final Map<String, String> translations;
+
+  /// The message this one quotes, as that message is now.
+  final Quote? replyTo;
+
+  /// Members the message mentions.
+  final List<String> mentions;
+
+  /// Set while the message is pinned.
+  final String? pinnedAt;
+  final String? pinnedBy;
+
+  /// Set on a forwarded copy: who wrote the original.
+  final Forwarded? forwarded;
+
+  /// A preview of the first link in [text].
+  final List<LinkPreview> links;
   final Map<String, Object?> raw;
 
   /// The text to show a reader of [lang]: its translation when there is one,
@@ -216,6 +249,77 @@ class Message {
   bool get isSystem => kind == 'system';
   bool get isDeleted => deletedAt != null;
   bool get isEdited => editedAt != null;
+  bool get isPinned => pinnedAt != null;
+}
+
+/// The quoted message of a reply: [text] is its first 200 characters.
+class Quote {
+  const Quote({
+    required this.seq,
+    this.id,
+    this.sender,
+    this.name,
+    this.text = '',
+    this.attachment,
+    this.contentType,
+    this.deleted = false,
+  });
+
+  factory Quote.fromJson(Map<String, Object?> j) => Quote(
+    seq: _int(j['seq']),
+    id: _str(j['id']),
+    sender: _str(j['sender']),
+    name: _str(j['name']),
+    text: '${j['text'] ?? ''}',
+    attachment: _str(j['attachment']),
+    contentType: _str(j['content_type']),
+    deleted: j['deleted'] == true,
+  );
+
+  final int seq;
+  final String? id;
+  final String? sender;
+  final String? name;
+  final String text;
+
+  /// The first file's name, when the quoted message had files.
+  final String? attachment;
+  final String? contentType;
+
+  /// The quoted message was deleted.
+  final bool deleted;
+}
+
+/// Who wrote the original of a forwarded message.
+class Forwarded {
+  const Forwarded(this.sender, this.name);
+  final String? sender;
+  final String? name;
+}
+
+/// A preview of a link, read by the server. [image] is https.
+class LinkPreview {
+  const LinkPreview({
+    required this.url,
+    this.title,
+    this.description,
+    this.image,
+    this.site,
+  });
+
+  factory LinkPreview.fromJson(Map<String, Object?> j) => LinkPreview(
+    url: '${j['url'] ?? ''}',
+    title: _str(j['title']),
+    description: _str(j['description']),
+    image: _str(j['image']),
+    site: _str(j['site']),
+  );
+
+  final String url;
+  final String? title;
+  final String? description;
+  final String? image;
+  final String? site;
 }
 
 /// A message someone reported.

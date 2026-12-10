@@ -348,6 +348,8 @@ class ChatComposer extends StatefulWidget {
     this.onAttach,
     this.editing,
     this.onCancelEdit,
+    this.replyTo,
+    this.onCancelReply,
   });
 
   final Future<void> Function(String text) onSend;
@@ -355,6 +357,10 @@ class ChatComposer extends StatefulWidget {
   final VoidCallback? onAttach;
   final Message? editing;
   final VoidCallback? onCancelEdit;
+
+  /// The message being answered: shows a "Replying to" bar.
+  final Message? replyTo;
+  final VoidCallback? onCancelReply;
 
   @override
   State<ChatComposer> createState() => _ChatComposerState();
@@ -433,6 +439,54 @@ class _ChatComposerState extends State<ChatComposer> {
                           s.cancel,
                           style: TextStyle(fontSize: 12, color: c.accent),
                         ),
+                      ),
+                    ],
+                  ),
+                )
+              else if (widget.replyTo case final r?)
+                Container(
+                  key: const ValueKey('chat-replying'),
+                  color: c.surface,
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 6,
+                  ),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              s.replyingTo.replaceAll(
+                                '{name}',
+                                r.name ?? ui.displayName(r.sender ?? ''),
+                              ),
+                              style: TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w600,
+                                color: c.accent,
+                              ),
+                            ),
+                            Text(
+                              r.text.isEmpty
+                                  ? (r.attachments.firstOrNull?.name ?? '')
+                                  : r.text,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontSize: 12,
+                                color: c.mutedText,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      IconButton(
+                        tooltip: s.cancel,
+                        visualDensity: VisualDensity.compact,
+                        icon: Icon(Icons.close, size: 16, color: c.mutedText),
+                        onPressed: widget.onCancelReply,
                       ),
                     ],
                   ),
@@ -560,6 +614,9 @@ class ConversationView extends StatefulWidget {
     this.onPickAttachment,
     this.onOpenAttachment,
     this.showNames,
+    this.onForward,
+    this.onOpenLink,
+    this.pins = true,
   });
 
   final ChatClient client;
@@ -582,6 +639,16 @@ class ConversationView extends StatefulWidget {
   /// Senders' names above their messages (default: in groups of 3+).
   final bool? showNames;
 
+  /// Offers Forward and gets the message; pick the target and call
+  /// [ChatClient.forward] (default: no Forward).
+  final void Function(Message message)? onForward;
+
+  /// Opens a tapped link preview (e.g. with url_launcher).
+  final void Function(String url)? onOpenLink;
+
+  /// Offer Pin / Unpin and show the pinned bar at the top.
+  final bool pins;
+
   @override
   State<ConversationView> createState() => _ConversationViewState();
 }
@@ -590,6 +657,8 @@ class _ConversationViewState extends State<ConversationView> {
   late ChatConversation _conv;
   StreamSubscription<ChatConversationState>? _sub;
   Message? _editing;
+  Message? _replyTo;
+  List<Message> _pinned = const [];
   String _notice = '';
   int _readUpTo = 0;
   Timer? _noticeTimer;
@@ -605,8 +674,18 @@ class _ConversationViewState extends State<ConversationView> {
       widget.conversationId,
       pageSize: widget.pageSize,
     );
+    if (widget.pins) {
+      final id = widget.conversationId;
+      widget.client.pins(id).then((list) {
+        if (mounted && id == widget.conversationId) {
+          setState(() => _pinned = mergePins(_pinned, list));
+        }
+      }, onError: (_) {});
+    }
     _sub = _conv.changes.listen((s) {
-      setState(() {});
+      setState(() {
+        if (widget.pins) _pinned = mergePins(_pinned, s.messages);
+      });
       if (!s.loading && s.lastSeq > _readUpTo) {
         _readUpTo = s.lastSeq;
         _conv.markRead().catchError((_) {});
@@ -624,6 +703,8 @@ class _ConversationViewState extends State<ConversationView> {
       _conv.dispose();
       _readUpTo = 0;
       _editing = null;
+      _replyTo = null;
+      _pinned = const [];
       _open();
     }
   }
@@ -693,6 +774,7 @@ class _ConversationViewState extends State<ConversationView> {
       color: c.background,
       child: Column(
         children: [
+          if (_pinned.firstOrNull case final p?) _pinnedBar(ui, p),
           Expanded(child: body),
           ChatTypingIndicator(users: st.typing),
           if (_notice.isNotEmpty)
@@ -724,13 +806,16 @@ class _ConversationViewState extends State<ConversationView> {
                 onTyping: _conv.typing,
                 onAttach: widget.onPickAttachment == null ? null : _attach,
                 onCancelEdit: () => setState(() => _editing = null),
+                replyTo: _replyTo,
+                onCancelReply: () => setState(() => _replyTo = null),
                 onSend: (text) async {
                   final e = _editing;
                   if (e != null) {
                     await _conv.edit(e.seq, text);
                     setState(() => _editing = null);
                   } else {
-                    await _conv.send(text);
+                    await _conv.send(text, replyTo: _replyTo?.seq);
+                    setState(() => _replyTo = null);
                   }
                 },
               ),
@@ -792,6 +877,177 @@ class _ConversationViewState extends State<ConversationView> {
     );
   }
 
+  Widget _pinnedBar(ChatUi ui, Message p) {
+    final c = ui.colors;
+    final s = ui.strings;
+    final text = p.textFor(widget.language);
+    return Container(
+      key: const ValueKey('chat-pinned'),
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+      decoration: BoxDecoration(
+        color: c.surface,
+        border: Border(bottom: BorderSide(color: c.border, width: 0.5)),
+      ),
+      child: Row(
+        children: [
+          Icon(Icons.push_pin, size: 16, color: c.accent),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  _pinned.length > 1
+                      ? '${s.pinned} · ${_pinned.length}'
+                      : s.pinned,
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                    color: c.accent,
+                  ),
+                ),
+                Text(
+                  text.isEmpty ? (p.attachments.firstOrNull?.name ?? '') : text,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(fontSize: 13, color: c.text),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _quote(ChatUi ui, Quote q, {required bool mine, required Color fg}) {
+    final c = ui.colors;
+    final s = ui.strings;
+    return Container(
+      key: ValueKey('quote-${q.seq}'),
+      margin: const EdgeInsets.only(bottom: 4),
+      decoration: BoxDecoration(
+        color: mine ? Colors.white.withValues(alpha: 0.15) : c.surface,
+        borderRadius: BorderRadius.circular(8),
+        border: Border(
+          left: BorderSide(
+            color: mine ? Colors.white.withValues(alpha: 0.6) : c.accent,
+            width: 3,
+          ),
+        ),
+      ),
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+      child: q.deleted
+          ? Text(
+              s.quoteDeleted,
+              style: TextStyle(
+                fontSize: 12,
+                fontStyle: FontStyle.italic,
+                color: fg.withValues(alpha: 0.7),
+              ),
+            )
+          : Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  q.name ?? ui.displayName(q.sender ?? ''),
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                    color: mine ? fg : c.accent,
+                  ),
+                ),
+                Text(
+                  q.text.isEmpty
+                      ? (q.attachment == null ? '' : '📎 ${q.attachment}')
+                      : q.text,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 13,
+                    color: fg.withValues(alpha: 0.85),
+                  ),
+                ),
+              ],
+            ),
+    );
+  }
+
+  Widget _linkCard(
+    ChatUi ui,
+    LinkPreview l, {
+    required bool mine,
+    required Color fg,
+  }) {
+    final c = ui.colors;
+    final image = l.image;
+    return GestureDetector(
+      key: const ValueKey('link-card'),
+      onTap: widget.onOpenLink == null ? null : () => widget.onOpenLink!(l.url),
+      child: Container(
+        margin: const EdgeInsets.only(top: 6),
+        constraints: const BoxConstraints(maxWidth: 260),
+        clipBehavior: Clip.antiAlias,
+        decoration: BoxDecoration(
+          color: mine ? Colors.white.withValues(alpha: 0.15) : c.surface,
+          borderRadius: BorderRadius.circular(10),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (image != null)
+              Image.network(
+                image,
+                height: 120,
+                width: 260,
+                fit: BoxFit.cover,
+                errorBuilder: (_, _, _) => const SizedBox.shrink(),
+              ),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  if (l.site case final site?)
+                    Text(
+                      site,
+                      maxLines: 1,
+                      style: TextStyle(
+                        fontSize: 11,
+                        color: fg.withValues(alpha: 0.7),
+                      ),
+                    ),
+                  Text(
+                    l.title ?? l.url,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w600,
+                      color: fg,
+                    ),
+                  ),
+                  if (l.description case final d?)
+                    Text(
+                      d,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: fg.withValues(alpha: 0.8),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   Widget _day(ChatUi ui, String label) => Padding(
     padding: const EdgeInsets.symmetric(vertical: 10),
     child: Center(
@@ -830,6 +1086,7 @@ class _ConversationViewState extends State<ConversationView> {
         m.translations[lang] != null &&
         m.language != lang;
     final meta = [
+      if (m.isPinned && !deleted) '📌',
       if (translated) s.translate,
       if (m.isEdited && !deleted) s.edited,
       chatClock(m.createdAt),
@@ -911,6 +1168,22 @@ class _ConversationViewState extends State<ConversationView> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         mainAxisSize: MainAxisSize.min,
                         children: [
+                          if (!deleted && m.forwarded != null)
+                            Padding(
+                              padding: const EdgeInsets.only(bottom: 2),
+                              child: Text(
+                                '↪ ${s.forwardedFrom.replaceAll('{name}', m.forwarded!.name ?? ui.displayName(m.forwarded!.sender ?? ''))}',
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  fontStyle: FontStyle.italic,
+                                  color: mine
+                                      ? Colors.white.withValues(alpha: 0.75)
+                                      : c.mutedText,
+                                ),
+                              ),
+                            ),
+                          if (!deleted && m.replyTo != null)
+                            _quote(ui, m.replyTo!, mine: mine, fg: fg),
                           for (final a in m.attachments)
                             _attachment(ui, a, mine: mine, fg: fg),
                           if (text.isNotEmpty)
@@ -924,6 +1197,8 @@ class _ConversationViewState extends State<ConversationView> {
                                     : FontStyle.normal,
                               ),
                             ),
+                          if (!deleted && m.links.isNotEmpty)
+                            _linkCard(ui, m.links.first, mine: mine, fg: fg),
                           const SizedBox(height: 2),
                           Align(
                             alignment: Alignment.centerRight,
@@ -1063,14 +1338,39 @@ class _ConversationViewState extends State<ConversationView> {
     final c = ui.colors;
     final s = ui.strings;
     final lang = widget.language;
+    final forward = widget.onForward;
     final actions = <(String, VoidCallback, bool)>[
+      if (!_conv.state.closed)
+        (
+          s.reply,
+          () => setState(() {
+            _editing = null;
+            _replyTo = m;
+          }),
+          false,
+        ),
       if (m.text.isNotEmpty)
         (
           s.copy,
           () => Clipboard.setData(ClipboardData(text: m.textFor(lang))),
           false,
         ),
-      if (mine) (s.edit, () => setState(() => _editing = m), false),
+      if (forward != null) (s.forward, () => forward(m), false),
+      if (widget.pins)
+        (
+          m.isPinned ? s.unpin : s.pin,
+          () => _conv.pin(m.seq, on: !m.isPinned).ignore(),
+          false,
+        ),
+      if (mine && m.forwarded == null)
+        (
+          s.edit,
+          () => setState(() {
+            _replyTo = null;
+            _editing = m;
+          }),
+          false,
+        ),
       if (lang != null && m.language != lang && m.translations[lang] == null)
         (s.translate, () => _conv.translate(m.seq, lang).ignore(), false),
       if (!mine)
@@ -1086,59 +1386,211 @@ class _ConversationViewState extends State<ConversationView> {
     await showModalBottomSheet<void>(
       context: context,
       backgroundColor: c.background,
+      isScrollControlled: true,
       builder: (sheet) => SafeArea(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Padding(
-              padding: const EdgeInsets.symmetric(vertical: 12),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceAround,
-                children: [
-                  for (final e in widget.reactions)
-                    Semantics(
-                      button: true,
-                      label: '${s.react} $e',
-                      excludeSemantics: true,
-                      child: InkWell(
-                        customBorder: const CircleBorder(),
-                        onTap: () {
-                          Navigator.pop(sheet);
-                          _conv.toggleReaction(m.seq, e).ignore();
-                        },
-                        child: Padding(
-                          padding: const EdgeInsets.all(6),
-                          child: Text(e, style: const TextStyle(fontSize: 28)),
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 12),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceAround,
+                  children: [
+                    for (final e in widget.reactions)
+                      Semantics(
+                        button: true,
+                        label: '${s.react} $e',
+                        excludeSemantics: true,
+                        child: InkWell(
+                          customBorder: const CircleBorder(),
+                          onTap: () {
+                            Navigator.pop(sheet);
+                            _conv.toggleReaction(m.seq, e).ignore();
+                          },
+                          child: Padding(
+                            padding: const EdgeInsets.all(6),
+                            child: Text(
+                              e,
+                              style: const TextStyle(fontSize: 28),
+                            ),
+                          ),
                         ),
                       ),
-                    ),
-                ],
+                  ],
+                ),
               ),
-            ),
-            Divider(height: 0.5, color: c.border),
-            for (final (label, act, danger) in actions)
+              Divider(height: 0.5, color: c.border),
+              for (final (label, act, danger) in actions)
+                ListTile(
+                  title: Text(
+                    label,
+                    style: TextStyle(color: danger ? c.danger : c.text),
+                  ),
+                  onTap: () {
+                    Navigator.pop(sheet);
+                    act();
+                  },
+                ),
               ListTile(
                 title: Text(
-                  label,
-                  style: TextStyle(color: danger ? c.danger : c.text),
+                  s.cancel,
+                  style: TextStyle(
+                    color: c.mutedText,
+                    fontWeight: FontWeight.w600,
+                  ),
                 ),
-                onTap: () {
-                  Navigator.pop(sheet);
-                  act();
-                },
+                onTap: () => Navigator.pop(sheet),
               ),
-            ListTile(
-              title: Text(
-                s.cancel,
-                style: TextStyle(
-                  color: c.mutedText,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-              onTap: () => Navigator.pop(sheet),
-            ),
-          ],
+            ],
+          ),
         ),
+      ),
+    );
+  }
+}
+
+/// Searches one conversation's messages; [onSelect] gets the tapped result.
+class MessageSearch extends StatefulWidget {
+  const MessageSearch({
+    super.key,
+    required this.client,
+    required this.conversationId,
+    this.onSelect,
+  });
+
+  final ChatClient client;
+  final String conversationId;
+  final void Function(Message message)? onSelect;
+
+  @override
+  State<MessageSearch> createState() => _MessageSearchState();
+}
+
+class _MessageSearchState extends State<MessageSearch> {
+  final _q = TextEditingController();
+  List<Message>? _hits;
+  bool _busy = false;
+
+  @override
+  void dispose() {
+    _q.dispose();
+    super.dispose();
+  }
+
+  Future<void> _run() async {
+    final v = _q.text.trim();
+    if (v.isEmpty) {
+      setState(() => _hits = null);
+      return;
+    }
+    setState(() => _busy = true);
+    List<Message> hits;
+    try {
+      hits = (await widget.client.search(widget.conversationId, v)).messages;
+    } catch (_) {
+      hits = const [];
+    }
+    if (mounted) {
+      setState(() {
+        _hits = hits;
+        _busy = false;
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final ui = HibiraChatTheme.of(context);
+    final c = ui.colors;
+    final s = ui.strings;
+    final hits = _hits;
+    return ColoredBox(
+      color: c.background,
+      child: Column(
+        children: [
+          Container(
+            margin: const EdgeInsets.all(12),
+            padding: const EdgeInsets.symmetric(horizontal: 14),
+            decoration: BoxDecoration(
+              color: c.surface,
+              borderRadius: BorderRadius.circular(20),
+            ),
+            child: TextField(
+              key: const ValueKey('chat-search'),
+              controller: _q,
+              textInputAction: TextInputAction.search,
+              onSubmitted: (_) => _run(),
+              cursorColor: c.accent,
+              style: TextStyle(color: c.text, fontSize: c.fontSize),
+              decoration: InputDecoration(
+                hintText: s.searchPlaceholder,
+                hintStyle: TextStyle(color: c.mutedText),
+                border: InputBorder.none,
+                isDense: true,
+                contentPadding: const EdgeInsets.symmetric(vertical: 10),
+              ),
+            ),
+          ),
+          if (_busy) LinearProgressIndicator(color: c.accent, minHeight: 2),
+          if (hits != null && hits.isEmpty)
+            Padding(
+              padding: const EdgeInsets.all(16),
+              child: Text(s.noResults, style: TextStyle(color: c.mutedText)),
+            ),
+          Expanded(
+            child: ListView.separated(
+              itemCount: hits?.length ?? 0,
+              separatorBuilder: (_, _) =>
+                  Divider(height: 0.5, thickness: 0.5, color: c.border),
+              itemBuilder: (context, i) {
+                final m = hits![i];
+                return InkWell(
+                  key: ValueKey('search-${m.seq}'),
+                  onTap: () => widget.onSelect?.call(m),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 10,
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            Expanded(
+                              child: Text(
+                                m.name ?? ui.displayName(m.sender ?? ''),
+                                style: TextStyle(
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w600,
+                                  color: c.text,
+                                ),
+                              ),
+                            ),
+                            Text(
+                              chatClock(m.createdAt),
+                              style: TextStyle(
+                                fontSize: 12,
+                                color: c.mutedText,
+                              ),
+                            ),
+                          ],
+                        ),
+                        Text(
+                          m.text,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(fontSize: 13, color: c.mutedText),
+                        ),
+                      ],
+                    ),
+                  ),
+                );
+              },
+            ),
+          ),
+        ],
       ),
     );
   }

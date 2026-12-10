@@ -296,6 +296,9 @@ class ChatClient {
     List<Attachment> attachments = const [],
     String? name,
     List<String>? visibleTo,
+    int? replyTo,
+    List<String>? mentions,
+    bool linkPreview = true,
   }) async {
     final d = await _call(
       'POST',
@@ -307,8 +310,15 @@ class ChatClient {
           'attachments': [for (final a in attachments) a.toJson()],
         'name': ?name,
         'visible_to': ?visibleTo,
+        'reply_to': ?replyTo,
+        if (mentions != null && mentions.isNotEmpty) 'mentions': mentions,
+        if (!linkPreview) 'link_preview': false,
       },
     );
+    return _sent(d);
+  }
+
+  SendResult _sent(Map<String, Object?> d) {
     final push = _obj(d['push']);
     return SendResult(
       Message.fromJson(_obj(d['message'])),
@@ -316,6 +326,45 @@ class ChatClient {
       pushError: push['error'] as String?,
     );
   }
+
+  /// Sends into [id] a copy (text and files) of message [seq] of
+  /// conversation [from], which the user is in.
+  Future<SendResult> forward(String id, String from, int seq) async => _sent(
+    await _call(
+      'POST',
+      [..._conv(id), 'messages'],
+      body: {
+        'forward': {'conversation': from, 'seq': seq},
+      },
+    ),
+  );
+
+  /// Pins a message for everyone (at most 50 per conversation).
+  Future<Message> pin(String id, int seq) async => Message.fromJson(
+    _obj(
+      (await _call('POST', [
+        ..._conv(id),
+        'messages',
+        '$seq',
+        'pin',
+      ], body: const {}))['message'],
+    ),
+  );
+
+  Future<Message> unpin(String id, int seq) async => Message.fromJson(
+    _obj(
+      (await _call('DELETE', [
+        ..._conv(id),
+        'messages',
+        '$seq',
+        'pin',
+      ]))['message'],
+    ),
+  );
+
+  /// The conversation's pinned messages, newest pin first.
+  Future<List<Message>> pins(String id) async =>
+      _messages((await _call('GET', [..._conv(id), 'pins']))['messages']);
 
   /// Edits the user's own message; [metadata] null keeps it.
   Future<Message> edit(

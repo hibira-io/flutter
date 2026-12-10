@@ -64,6 +64,59 @@ void main() {
     expect(client.userId, 'ann');
   });
 
+  test('replies, pins and forwards', () async {
+    final seen = <http.Request>[];
+    final client = ChatClient(
+      appId: 'a',
+      token: () async => jwt('ann'),
+      host: 'https://chat.test',
+      httpClient: MockClient((req) async {
+        seen.add(req);
+        final p = req.url.path;
+        final body = p.endsWith('/pins')
+            ? '{"messages":[{"id":"m2","seq":2,"text":"hey","pinned_at":"t2"}]}'
+            : p.endsWith('/pin')
+            ? '{"message":{"id":"m2","seq":2,"text":"hey","pinned_at":"t2","pinned_by":"ann"}}'
+            : p.contains('/conversations/d/')
+            ? '{"message":{"id":"f1","seq":1,"text":"hey","forwarded":{"sender":"bob","name":"Bob"}}}'
+            : '{"message":{"id":"m5","seq":5,"sender":"ann","text":"see https://x.io","mentions":["bob"],'
+                  '"reply_to":{"seq":2,"sender":"bob","name":"Bob","text":"hey","deleted":false},'
+                  '"links":[{"url":"https://x.io","title":"X","site":"x.io"}]}}';
+        return http.Response(
+          body,
+          200,
+          headers: {'content-type': 'application/json; charset=utf-8'},
+        );
+      }),
+    );
+    final sent = (await client.send(
+      'c',
+      'see https://x.io',
+      replyTo: 2,
+      mentions: ['bob'],
+      linkPreview: false,
+    )).message;
+    expect(sent.replyTo!.seq, 2);
+    expect(sent.replyTo!.name, 'Bob');
+    expect(sent.mentions, ['bob']);
+    expect(sent.links.single.title, 'X');
+    expect(jsonDecode(seen[0].body), {
+      'text': 'see https://x.io',
+      'reply_to': 2,
+      'mentions': ['bob'],
+      'link_preview': false,
+    });
+    expect((await client.pin('c', 2)).isPinned, isTrue);
+    expect(seen[1].method, 'POST');
+    expect(seen[1].url.path, '/apps/a/chat/me/conversations/c/messages/2/pin');
+    expect((await client.pins('c')).single.seq, 2);
+    final fwd = (await client.forward('d', 'c', 2)).message;
+    expect(fwd.forwarded!.name, 'Bob');
+    expect(jsonDecode(seen[3].body), {
+      'forward': {'conversation': 'c', 'seq': 2},
+    });
+  });
+
   test('fetches a new token after a 401, and throws API errors', () async {
     var tokens = 0;
     var calls = 0;

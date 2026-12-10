@@ -1,3 +1,12 @@
+## 0.2.1
+
+- Quoted replies (`send(replyTo:)`, `Message.replyTo` as a `Quote` that
+  follows edits and deletes of the original), mentions (`mentions:`, pushed
+  even to offline members), pins (`pin` / `unpin` / `pins`,
+  `ChatConversation.pin(seq, on:)`), forwarding (`forward`,
+  `Message.forwarded`) and link previews (`Message.links`,
+  `linkPreview: false` to skip).
+
 ## 0.2.0
 
 - `conversations(previews: true)` and `conversationList(previews: true)`
