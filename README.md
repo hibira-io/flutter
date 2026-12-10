@@ -13,6 +13,7 @@ WebSocket and push service that speaks the Pusher protocols.
 | [`hibira_chat`](packages/hibira_chat) | Chat API client: conversations, message history with paging, live messages, typing, read receipts and translations. Pure Dart. | Android, iOS, web, desktop, Dart VM |
 | [`hibira_chat_ui`](packages/hibira_chat_ui) | Ready-made chat screens (conversation list, conversation view, composer) on `hibira_chat`: themable, 7 languages, no plugins. | Android, iOS, web, desktop |
 | [`hibira_calls`](packages/hibira_calls) | Voice and video calls in Chat API conversations with `flutter_webrtc`: start, ring, answer, mute, camera, leave. | Android, iOS, web, desktop |
+| [`hibira_live_chat`](packages/hibira_live_chat) | Hibira Live Chat (your support chat, AI assistant and team inbox) full screen inside the app with `webview_flutter`. | Android, iOS |
 
 ```dart
 import 'package:hibira/hibira.dart';
