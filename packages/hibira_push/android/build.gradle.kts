@@ -67,7 +67,7 @@ kotlin {
 
 dependencies {
     // Only the push library: the repository's root coordinate also pulls its chat module.
-    implementation("com.github.hibira-io.hibira-push-android:push-android:1.3.0")
+    implementation("com.github.hibira-io.hibira-push-android:push-android:1.4.0")
     implementation("com.google.firebase:firebase-messaging:23.4.0")
     implementation("com.google.firebase:firebase-installations:17.2.0")
 }

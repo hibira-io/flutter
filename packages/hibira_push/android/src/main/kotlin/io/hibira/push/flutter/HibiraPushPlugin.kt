@@ -23,6 +23,9 @@ import io.hibira.push.PushNotificationReceivedListener
 import io.hibira.push.PushNotifications
 import io.hibira.push.SubscriptionsChangedListener
 import io.hibira.push.auth.TokenProvider
+import io.hibira.push.engage.HibiraInApp
+import io.hibira.push.engage.InAppActionHandler
+import io.hibira.push.engage.InAppShowListener
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 
@@ -40,6 +43,8 @@ class HibiraPushPlugin :
     private var binding: ActivityPluginBinding? = null
     private var activity: Activity? = null
     private var started = false
+    private var instanceId: String? = null
+    private var dartHandlesLinks = false
     private var initialMessage: Map<String, Any?>? = null
     private var permissionResult: MethodChannel.Result? = null
 
@@ -64,7 +69,8 @@ class HibiraPushPlugin :
             when (call.method) {
                 "start" -> {
                     call.argument<String>("endpoint")?.let { PushNotifications.setEndpoint(context, it) }
-                    PushNotifications.start(context, call.argument<String>("instanceId")!!)
+                    instanceId = call.argument<String>("instanceId")!!
+                    PushNotifications.start(context, instanceId!!)
                     PushNotifications.setOnDeviceInterestsChangedListener(object : SubscriptionsChangedListener {
                         override fun onSubscriptionsChanged(interests: Set<String>) {
                             main.post { channel.invokeMethod("onInterestsChanged", interests.toList()) }
@@ -92,6 +98,44 @@ class HibiraPushPlugin :
                     result.success(null)
                 }
                 "getDeviceInterests" -> result.success(PushNotifications.getDeviceInterests().toList())
+                "setTags" -> setTags(call.argument<Map<String, String?>>("tags")!!, result)
+                "track" -> {
+                    PushNotifications.track(call.argument<String>("name")!!)
+                    result.success(null)
+                }
+                "inAppStart" -> {
+                    HibiraInApp.locale = call.argument<String>("locale")
+                    dartHandlesLinks = call.argument<Boolean>("handleLinks") == true
+                    HibiraInApp.showListener = InAppShowListener { m ->
+                        main.post { channel.invokeMethod("onInAppShow", mapOf("id" to m.id)) }
+                    }
+                    HibiraInApp.actionHandler = InAppActionHandler { m, b ->
+                        main.post {
+                            channel.invokeMethod(
+                                "onInAppAction",
+                                mapOf(
+                                    "messageId" to m.id, "buttonId" to b.id, "action" to b.action,
+                                    "url" to b.url, "tagKey" to b.tagKey, "tagValue" to b.tagValue,
+                                ),
+                            )
+                        }
+                        dartHandlesLinks && (b.action == "url" || b.action == "deeplink")
+                    }
+                    HibiraInApp.start(context, instanceId!!)
+                    result.success(null)
+                }
+                "inAppTrigger" -> {
+                    HibiraInApp.trigger(call.argument<String>("event")!!)
+                    result.success(null)
+                }
+                "inAppStop" -> {
+                    HibiraInApp.stop()
+                    result.success(null)
+                }
+                "inAppResetFrequency" -> {
+                    HibiraInApp.resetFrequency(context)
+                    result.success(null)
+                }
                 "setUserId" -> setUserId(call.argument<String>("userId")!!, result)
                 "clearAllState" -> {
                     PushNotifications.clearAllState()
@@ -111,6 +155,19 @@ class HibiraPushPlugin :
         } catch (e: Exception) {
             result.error(e.javaClass.simpleName, e.message, null)
         }
+    }
+
+    private fun setTags(tags: Map<String, String?>, result: MethodChannel.Result) {
+        @Suppress("UNCHECKED_CAST")
+        PushNotifications.setTags(tags as Map<String, String>, object : PushCallback<Void, PushCallbackError> {
+            override fun onSuccess(vararg values: Void) {
+                main.post { result.success(null) }
+            }
+
+            override fun onFailure(error: PushCallbackError) {
+                main.post { result.error("set-tags-failed", error.message, error.cause?.message) }
+            }
+        })
     }
 
     private fun setUserId(userId: String, result: MethodChannel.Result) {

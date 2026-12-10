@@ -7,6 +7,7 @@ import UserNotifications
 public class HibiraPushPlugin: NSObject, FlutterPlugin, InterestsChangedDelegate {
     private let channel: FlutterMethodChannel
     private var push: PushNotifications?
+    private var instanceId: String?
     private var initialMessage: [String: Any?]?
 
     init(channel: FlutterMethodChannel) {
@@ -26,7 +27,9 @@ public class HibiraPushPlugin: NSObject, FlutterPlugin, InterestsChangedDelegate
             if let endpoint = args["endpoint"] as? String {
                 PushNotifications.shared.setEndpoint(endpoint)
             }
-            let push = PushNotifications(instanceId: args["instanceId"] as! String)
+            let instanceId = args["instanceId"] as! String
+            self.instanceId = instanceId
+            let push = PushNotifications(instanceId: instanceId)
             push.delegate = self
             push.start()
             self.push = push
@@ -88,6 +91,45 @@ public class HibiraPushPlugin: NSObject, FlutterPlugin, InterestsChangedDelegate
                         }
                     }
                 }
+            case "setTags":
+                let raw = args["tags"] as? [String: Any] ?? [:]
+                var tags: [String: String?] = [:]
+                for (k, v) in raw { tags[k] = v as? String }
+                push.setTags(tags) { error in
+                    DispatchQueue.main.async {
+                        if let error = error {
+                            result(FlutterError(code: "set-tags-failed", message: error.localizedDescription, details: nil))
+                        } else {
+                            result(nil)
+                        }
+                    }
+                }
+            case "track":
+                push.track(args["name"] as? String ?? "")
+                result(nil)
+            case "inAppStart":
+                HibiraInApp.locale = args["locale"] as? String
+                let dartHandlesLinks = args["handleLinks"] as? Bool ?? false
+                let channel = self.channel
+                HibiraInApp.onShow = { m in channel.invokeMethod("onInAppShow", arguments: ["id": m.id]) }
+                HibiraInApp.actionHandler = { m, b in
+                    channel.invokeMethod("onInAppAction", arguments: [
+                        "messageId": m.id, "buttonId": b.id, "action": b.action,
+                        "url": b.url as Any, "tagKey": b.tagKey as Any, "tagValue": b.tagValue as Any,
+                    ])
+                    return dartHandlesLinks && (b.action == "url" || b.action == "deeplink")
+                }
+                if let instanceId = instanceId { HibiraInApp.start(instanceId: instanceId) }
+                result(nil)
+            case "inAppTrigger":
+                HibiraInApp.trigger(args["event"] as! String)
+                result(nil)
+            case "inAppStop":
+                HibiraInApp.stop()
+                result(nil)
+            case "inAppResetFrequency":
+                HibiraInApp.resetFrequency()
+                result(nil)
             case "clearAllState":
                 push.clearAllState { DispatchQueue.main.async { result(nil) } }
             case "stop":

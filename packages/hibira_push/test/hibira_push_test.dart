@@ -139,4 +139,57 @@ void main() {
       ),
     );
   });
+
+  test('track reports a journey event', () async {
+    await push.track('purchase');
+    expect(calls.single.method, 'track');
+    expect(calls.single.arguments, {'name': 'purchase'});
+    expect(() => push.track('no spaces'), throwsArgumentError);
+  });
+
+  test('sets tags and drives in-app messages', () async {
+    await push.setTags({'plan': 'pro', 'trial': null});
+    await push.inApp.start(locale: 'zh-TW', handleLinks: true);
+    await push.inApp.trigger('checkout');
+    await push.inApp.resetFrequency();
+    await push.inApp.stop();
+    expect(calls.map((c) => c.method), [
+      'setTags',
+      'inAppStart',
+      'inAppTrigger',
+      'inAppResetFrequency',
+      'inAppStop',
+    ]);
+    expect(calls[0].arguments, {
+      'tags': {'plan': 'pro', 'trial': null},
+    });
+    expect(calls[1].arguments, {'locale': 'zh-TW', 'handleLinks': true});
+    expect(calls[2].arguments, {'event': 'checkout'});
+  });
+
+  test('in-app start leaves the locale to the device by default', () async {
+    await push.inApp.start();
+    expect(calls.single.arguments, {'handleLinks': false});
+  });
+
+  test('passes in-app shows and button presses to Dart', () async {
+    final shown = push.inApp.onShow.first;
+    final action = push.inApp.onAction.first;
+    await fromNative('onInAppShow', {'id': 'm1'});
+    await fromNative('onInAppAction', {
+      'messageId': 'm1',
+      'buttonId': 'b1',
+      'action': 'deeplink',
+      'url': 'myapp://cart',
+      'tagKey': null,
+      'tagValue': null,
+    });
+    expect(await shown, 'm1');
+    final a = await action;
+    expect(a.messageId, 'm1');
+    expect(a.buttonId, 'b1');
+    expect(a.action, 'deeplink');
+    expect(a.url, 'myapp://cart');
+    expect(a.tagKey, isNull);
+  });
 }
