@@ -1,4 +1,4 @@
-## Unreleased
+## 0.3.0
 
 - `setTags()` sets tags on the device for segments.
 - `track(name)` reports an event that can start a journey.
