@@ -113,6 +113,17 @@ show up. `ChatClient` has every user route: `conversations`,
 25 MB; send the returned `Attachment` in a message). Errors are
 `ChatException` with the HTTP status.
 
+## Replies, mentions, pins, forwards and link previews
+
+`room.send(text, replyTo: 12, mentions: ['bob'])` quotes message 12
+(`message.replyTo` is a `Quote` that follows later edits and deletes) and
+notifies Bob even when he only gets push. `room.pin(seq)` /
+`room.pin(seq, on: false)` pin for everyone (50 per conversation,
+`chat.pins(id)` lists them), `chat.forward(target, from, seq)` copies a
+message and its files into another conversation (`message.forwarded` names
+the original sender), and the server adds a preview of the first link to
+`message.links` (`chat.send(..., linkPreview: false)` skips it).
+
 ## Translations
 
 Set the user's language once (`chat.setLanguage('ja')`) and messages
@@ -132,7 +143,7 @@ routes with flutter_webrtc.
 
 ## 中文摘要
 
-`hibira_chat` 是 Hibira Chat API 的純 Dart 用戶端（Flutter 各平台與 Dart VM 都能用）：`ChatClient` 呼叫使用者路由（對話、訊息紀錄、傳送、編輯、刪除、表情回應、檢舉、已讀、輸入中、翻譯、使用者語言、附件上傳），並從已登入的 `HibiraClient` 收 `chat.*` 即時事件。`conversationView(id)` 提供單一對話的訊息、往前翻頁、輸入中與已讀狀態，重連後自動補齊；`conversationList()` 提供含未讀數的對話列表，兩者都有 `state` 和 `changes` 串流，可直接接 `StreamBuilder`。App 需要你的後端提供使用者 token（用 app secret 簽的 JWT）和使用者認證端點（`pusher.authenticateUser`）；建立對話、加成員仍由你的後端呼叫。通話：`startCall` 發起、`incomingCalls()` 取得打來的電話、`callEvents` 收 `chat.call` 事件；影音部分用 `hibira_calls`。
+`hibira_chat` 是 Hibira Chat API 的純 Dart 用戶端（Flutter 各平台與 Dart VM 都能用）：`ChatClient` 呼叫使用者路由（對話、訊息紀錄、傳送、引用回覆、@提及、編輯、刪除、釘選、轉傳、連結預覽、表情回應、檢舉、已讀、輸入中、翻譯、使用者語言、附件上傳），並從已登入的 `HibiraClient` 收 `chat.*` 即時事件。`conversationView(id)` 提供單一對話的訊息、往前翻頁、輸入中與已讀狀態，重連後自動補齊；`conversationList()` 提供含未讀數的對話列表，兩者都有 `state` 和 `changes` 串流，可直接接 `StreamBuilder`。App 需要你的後端提供使用者 token（用 app secret 簽的 JWT）和使用者認證端點（`pusher.authenticateUser`）；建立對話、加成員仍由你的後端呼叫。通話：`startCall` 發起、`incomingCalls()` 取得打來的電話、`callEvents` 收 `chat.call` 事件；影音部分用 `hibira_calls`。
 
 ## License
 

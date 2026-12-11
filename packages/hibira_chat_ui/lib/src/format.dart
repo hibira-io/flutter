@@ -175,3 +175,25 @@ List<ChatRow> chatRows(
   }
   return rows.reversed.toList();
 }
+
+/// The pinned bar's list after [loaded] changed: pins and unpins seen in
+/// loaded messages win; pins of messages not loaded stay. Newest pin first.
+List<Message> mergePins(List<Message> pinned, List<Message> loaded) {
+  final bySeq = {for (final m in loaded) m.seq: m};
+  final out = <Message>[];
+  for (final p in pinned) {
+    final m = bySeq[p.seq];
+    if (m == null) {
+      out.add(p);
+    } else if (m.isPinned && !m.isDeleted) {
+      out.add(m);
+    }
+  }
+  for (final m in loaded) {
+    if (m.isPinned && !m.isDeleted && !out.any((o) => o.seq == m.seq)) {
+      out.add(m);
+    }
+  }
+  out.sort((a, b) => (b.pinnedAt ?? '').compareTo(a.pinnedAt ?? ''));
+  return out;
+}

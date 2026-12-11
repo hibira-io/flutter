@@ -36,9 +36,12 @@ export 'src/models.dart'
         Attachment,
         Conversation,
         ConversationPage,
+        Forwarded,
+        LinkPreview,
         Member,
         Message,
         MessagePage,
+        Quote,
         Report,
         SearchPage,
         SendResult;

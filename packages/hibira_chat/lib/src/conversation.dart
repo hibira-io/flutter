@@ -237,6 +237,8 @@ class ChatConversation {
     String text, {
     Map<String, Object?>? metadata,
     List<Attachment> attachments = const [],
+    int? replyTo,
+    List<String>? mentions,
   }) async {
     await stopTyping();
     final sent = (await client.send(
@@ -244,6 +246,8 @@ class ChatConversation {
       text,
       metadata: metadata,
       attachments: attachments,
+      replyTo: replyTo,
+      mentions: mentions,
     )).message;
     _add([sent]);
     return sent;
@@ -258,6 +262,11 @@ class ChatConversation {
   Future<Message> edit(int seq, String text) =>
       _keep(client.edit(conversationId, seq, text));
   Future<Message> delete(int seq) => _keep(client.delete(conversationId, seq));
+
+  /// Pins ([on]) or unpins a message for everyone.
+  Future<Message> pin(int seq, {bool on = true}) => _keep(
+    on ? client.pin(conversationId, seq) : client.unpin(conversationId, seq),
+  );
 
   /// Translates message [seq] into [language] on request.
   Future<Message> translate(int seq, String language) =>
