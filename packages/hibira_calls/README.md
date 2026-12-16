@@ -21,8 +21,9 @@ server of your own.
 flutter pub add hibira_calls
 ```
 
-Turn calls on for your app first (Chat API settings in the Hibira portal, or
-`PUT /apps/{app_id}/chat/calls/settings` with an API token). Then follow
+Calls are on for every app that uses the Chat API; change them on the app's
+Chat API tab in the Hibira console, or with
+`PUT https://hibira.io/api/v1/apps/{app_id}/chat/calls/settings` and an API token. Then follow
 flutter_webrtc's setup: microphone and camera permissions in
 `Info.plist` (`NSMicrophoneUsageDescription`, `NSCameraUsageDescription`)
 and `AndroidManifest.xml` (`RECORD_AUDIO`, `CAMERA`).
@@ -64,4 +65,4 @@ counted per participant.
 
 ## 中文摘要
 
-`hibira_calls` 讓 Hibira Chat API 的對話直接通話（語音或視訊，最多 8 人），以 `hibira_chat` 和 `flutter_webrtc` 為基礎。`CallSession.start` 發起並加入、`CallSession.join` 接聽、`chat.incomingCalls()` 告訴你有誰打來；`remoteStreams` 是其他人的畫面，聲音會自動播放。媒體伺服器由 Hibira 負責，App 需先在 Chat API 設定開啟通話。每個方案每月含一定的通話分鐘數（以每位參與者計）。
+`hibira_calls` 讓 Hibira Chat API 的對話直接通話（語音或視訊，最多 8 人），以 `hibira_chat` 和 `flutter_webrtc` 為基礎。`CallSession.start` 發起並加入、`CallSession.join` 接聽、`chat.incomingCalls()` 告訴你有誰打來；`remoteStreams` 是其他人的畫面，聲音會自動播放。媒體伺服器由 Hibira 負責，通話預設開啟，可在 Hibira 主控台該 App 的 Chat API 分頁調整，或用 API 權杖呼叫 `PUT /api/v1/apps/{app_id}/chat/calls/settings`。每個方案每月含一定的通話分鐘數（以每位參與者計）。
